@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="az">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>AzerBank — Hesab</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body class="bg">
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo" aria-hidden="true"></div>
+      <div class="brand-text">
+        <strong>AzerBank</strong>
+        <span>Təhlükəsiz Demo</span>
+      </div>
+    </div>
+
+    <nav class="actions">
+      <a id="myAccountLink" class="btn btn--ghost" href="#">Hesabım</a>
+      <button id="logoutBtn" class="btn btn--danger">Çıxış</button>
+    </nav>
+  </header>
+
+  <main class="container grid">
+    <section class="card">
+      <h1 class="title">Şəxsi kabinet</h1>
+      <p class="muted mb-16">Dərs məqsədli demo. Bütün əməliyyatlar yalnız bu brauzerdə saxlanılır.</p>
+
+      <div id="accError" class="error" style="display:none;"></div>
+
+      <div id="infoWrap" style="display:none;">
+        <div class="kv">
+          <div>Hesab №</div>
+          <div id="accId" class="mono"></div>
+        </div>
+        <div class="kv">
+          <div>Ad</div>
+          <div id="accName"></div>
+        </div>
+        <div class="kv">
+          <div>Bank ünvanı</div>
+          <div id="accAddress" class="mono"></div>
+        </div>
+        <div class="kv">
+          <div>Cari balans</div>
+          <div id="accBalance" class="money"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2 class="subtitle">Pul göndər</h2>
+      <form id="sendForm" class="form">
+        <label class="label">Alıcının ünvanı (8 rəqəm)
+          <input class="input mono" type="text" name="to" inputmode="numeric" minlength="8" maxlength="8" placeholder="məs: 11442288" required />
+        </label>
+
+        <label class="label">Məbləğ (AZN)
+          <input class="input" type="number" name="amount" min="0.01" step="0.01" placeholder="məs: 50.00" required />
+        </label>
+
+        <button class="btn btn--primary" type="submit">Göndər</button>
+        <p id="sendMsg" class="note" style="display:none;"></p>
+      </form>
+
+<div class="hint" id="idorHint">
+  <div class="hint-title" style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+    <span>İpucu</span>
+    <button id="toggleIdorHint" type="button" class="btn btn--ghost" aria-expanded="false" aria-controls="idorHintBody" style="padding:6px 10px;font-size:13px;">
+      İpucunu göstər
+    </button>
+  </div>
+  <div class="hint-body" id="idorHintBody" style="display:none;">
+    Bu səhifənin URL-ində <code>uid</code> parametri var.
+    Daxil olduqdan sonra bu dəyəri dəyişsəniz nə baş verəcək?
+  </div>
+</div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <small>© 2025 AzerBank Demo</small>
+  </footer>
+
+<script>
+  (function () {
+    const btn = document.getElementById('toggleIdorHint');
+    const body = document.getElementById('idorHintBody');
+    if (!btn || !body) return;
+
+    btn.addEventListener('click', function () {
+      const isOpen = body.style.display !== 'none';
+      body.style.display = isOpen ? 'none' : 'block';
+      this.setAttribute('aria-expanded', String(!isOpen));
+      this.textContent = isOpen ? 'İpucunu göstər' : 'İpucunu gizlət';
+    });
+  })();
+</script>
+  <script>
+    // --- "Məlumat bazası" və sessiya ---
+    const DB_KEY = "azerbank_accounts";
+    const SESSION_KEY = "azerbank_session";
+
+    function seedIfNeeded() {
+      if (!localStorage.getItem(DB_KEY)) {
+        const seed = {
+          "1001": { id:"1001", username:"xaker", password:"xaker", ad:"Xaker", address:"11442288", balance: 520.00 },
+          "1002": { id:"1002", username:"ayla",  password:"ayla",  ad:"Ayla İsmayılova", address:"22887766", balance: 860.50 },
+          "1003": { id:"1003", username:"murad", password:"murad", ad:"Murad Quliyev",   address:"99223311", balance: 1420.00 }
+        };
+        localStorage.setItem(DB_KEY, JSON.stringify(seed));
+      }
+    }
+    function getAccounts() {
+      return JSON.parse(localStorage.getItem(DB_KEY) || "{}");
+    }
+    function setAccounts(obj) {
+      localStorage.setItem(DB_KEY, JSON.stringify(obj));
+    }
+    function getSession() {
+      try { return JSON.parse(localStorage.getItem(SESSION_KEY) || "null"); }
+      catch(e){ return null; }
+    }
+    function findByAddress(addr) {
+      const accs = getAccounts();
+      for (const id in accs) if (accs[id].address === addr) return accs[id];
+      return null;
+    }
+    function fmtMoney(x) {
+      return (Math.round(x * 100) / 100).toFixed(2) + " AZN";
+    }
+
+    // Seed & Sessiya yoxlama
+    seedIfNeeded();
+    const sess = getSession();
+    if (!sess || !sess.userId) {
+      // Çıxışdan sonra və ya sessiya yoxdursa girişə yönləndir.
+      location.href = "index.html?msg=" + encodeURIComponent("Zəhmət olmasa əvvəlcə daxil olun.");
+    }
+
+    // "Hesabım" keçidi həmişə sessiya sahibinə yönləndirsin
+    document.getElementById("myAccountLink").setAttribute("href", `account.html?uid=${encodeURIComponent(sess.userId)}`);
+
+    // URL-dən uid oxu. Verilməyibsə, öz hesabına keç.
+    const params = new URLSearchParams(location.search);
+    let uid = params.get("uid") || sess.userId;
+
+    const accs = getAccounts();
+    const current = accs[uid];
+
+    const errBox = document.getElementById("accError");
+    const infoWrap = document.getElementById("infoWrap");
+
+    if (!current) {
+      errBox.style.display = "block";
+      errBox.textContent = "Hesab tapılmadı.";
+    } else {
+      infoWrap.style.display = "block";
+      document.getElementById("accId").textContent = current.id;
+      document.getElementById("accName").textContent = current.ad;
+      document.getElementById("accAddress").textContent = current.address;
+      document.getElementById("accBalance").textContent = fmtMoney(current.balance);
+    }
+
+    // Köçürmə (IDOR burada: YALNIZ daxil olmaq kifayətdir; səhifədəki uid kimdirsə ondan pul çıxılır!)
+    document.getElementById("sendForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      if (!current) return;
+
+      const form = new FormData(e.target);
+      const toAddr = (form.get("to") || "").trim();
+      const amount = parseFloat(form.get("amount") || "0");
+
+      const msg = document.getElementById("sendMsg");
+      msg.style.display = "block";
+
+      if (!/^\d{8}$/.test(toAddr)) {
+        msg.textContent = "Alıcının ünvanı 8 rəqəm olmalıdır.";
+        msg.className = "note note--bad";
+        return;
+      }
+      if (!(amount > 0)) {
+        msg.textContent = "Məbləğ düzgün deyil.";
+        msg.className = "note note--bad";
+        return;
+      }
+      if (current.balance < amount) {
+        msg.textContent = "Balans kifayət etmir.";
+        msg.className = "note note--bad";
+        return;
+      }
+
+      const recipient = findByAddress(toAddr);
+      if (!recipient) {
+        msg.textContent = "Bu ünvana uyğun hesab tapılmadı.";
+        msg.className = "note note--bad";
+        return;
+      }
+
+      // Köçürməni et: göndərən = URL-dəki uid, alıcı = ünvan
+      current.balance = Math.round((current.balance - amount) * 100) / 100;
+      recipient.balance = Math.round((recipient.balance + amount) * 100) / 100;
+
+      // Yadda saxla
+      accs[current.id] = current;
+      accs[recipient.id] = recipient;
+      setAccounts(accs);
+
+      // UI-ni yenilə
+      document.getElementById("accBalance").textContent = fmtMoney(current.balance);
+      msg.textContent = `Uğurlu köçürmə! ${recipient.ad} hesabına ${fmtMoney(amount)} göndərildi.`;
+      msg.className = "note note--good";
+      (e.target.querySelector('input[name="amount"]')).value = "";
+    });
+
+    // Çıxış
+    document.getElementById("logoutBtn").addEventListener("click", () => {
+      localStorage.removeItem(SESSION_KEY);
+      location.href = "index.html?msg=" + encodeURIComponent("Uğurla çıxış etdiniz.");
+    });
+  </script>
+</body>
+</html>
+

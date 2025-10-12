@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="az">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>AzerBank — Təhlükəsiz Demo (Giriş)</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body class="bg">
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo" aria-hidden="true"></div>
+      <div class="brand-text">
+        <strong>AzerBank</strong>
+        <span>Təhlükəsiz Demo</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="card card--narrow">
+      <h1 class="title">Müştəri girişi</h1>
+      <p class="muted mb-12">Bu tədris məqsədlidir. Məlumatlar yalnız brauzerdə saxlanılır.</p>
+
+      <form id="loginForm" class="form">
+        <label class="label">İstifadəçi adı
+          <input class="input" type="text" name="username" placeholder="məs: Elnur" required />
+        </label>
+
+        <label class="label">Şifrə
+          <input class="input" type="password" name="password" placeholder="••••••" required />
+        </label>
+
+        <button class="btn btn--primary" type="submit">Daxil ol</button>
+        <p id="error" class="error" role="alert" style="display:none;"></p>
+      </form>
+
+      <div class="hint">
+        <div class="hint-title">Demo hesab</div>
+        <div class="hint-body">İstifadəçi adı: <code>xaker</code> · Şifrə: <code>xaker</code></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <small>© 2025 AzerBank Demo</small>
+  </footer>
+
+  <script>
+    // --- Minimal "məlumat bazası": localStorage ---
+    const DB_KEY = "azerbank_accounts";
+    const SESSION_KEY = "azerbank_session";
+
+    function seedIfNeeded() {
+      if (!localStorage.getItem(DB_KEY)) {
+        const seed = {
+          "1001": { id:"1001", username:"xaker", password:"xaker", ad:"Xaker", address:"11442288", balance: 520.00 },
+          "1002": { id:"1002", username:"ayla",  password:"ayla",  ad:"Ayla İsmayılova", address:"22887766", balance: 860.50 },
+          "1003": { id:"1003", username:"murad", password:"murad", ad:"Murad Quliyev",   address:"99223311", balance: 1420.00 }
+        };
+        localStorage.setItem(DB_KEY, JSON.stringify(seed));
+      }
+    }
+
+    function getAccounts() {
+      return JSON.parse(localStorage.getItem(DB_KEY) || "{}");
+    }
+
+    function setSession(userId) {
+      localStorage.setItem(SESSION_KEY, JSON.stringify({ userId, ts: Date.now() }));
+    }
+
+    function findByCreds(u, p) {
+      const accs = getAccounts();
+      for (const id in accs) {
+        const a = accs[id];
+        if (a.username === u && a.password === p) return a;
+      }
+      return null;
+    }
+
+    // Init
+    seedIfNeeded();
+
+    // Mesaj (məsələn, yönləndirmədən qaynaqlanan xəbərdarlıq)
+    const params = new URLSearchParams(location.search);
+    const msg = params.get("msg");
+    if (msg) {
+      const el = document.getElementById("error");
+      el.textContent = msg;
+      el.style.display = "block";
+      el.classList.add("error--soft");
+    }
+
+    // Login
+    document.getElementById("loginForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const form = new FormData(e.target);
+      const u = (form.get("username") || "").trim();
+      const p = (form.get("password") || "").trim();
+
+      const user = findByCreds(u, p);
+      const err = document.getElementById("error");
+
+      if (!user) {
+        err.textContent = "Yanlış istifadəçi adı və ya şifrə.";
+        err.style.display = "block";
+        return;
+      }
+
+      setSession(user.id);
+      // Öz hesabına yönləndiririk
+      location.href = `account.html?uid=${encodeURIComponent(user.id)}`;
+    });
+  </script>
+</body>
+</html>
+
