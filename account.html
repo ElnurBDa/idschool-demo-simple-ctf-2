@@ -162,56 +162,60 @@
       document.getElementById("accBalance").textContent = fmtMoney(current.balance);
     }
 
-    // Köçürmə (IDOR burada: YALNIZ daxil olmaq kifayətdir; səhifədəki uid kimdirsə ondan pul çıxılır!)
     document.getElementById("sendForm").addEventListener("submit", (e) => {
-      e.preventDefault();
-      if (!current) return;
+    e.preventDefault();
+    if (!current) return;
 
-      const form = new FormData(e.target);
-      const toAddr = (form.get("to") || "").trim();
-      const amount = parseFloat(form.get("amount") || "0");
+    const form = new FormData(e.target);
+    const toAddr = (form.get("to") || "").trim();
+    const amount = parseFloat(form.get("amount") || "0");
 
-      const msg = document.getElementById("sendMsg");
-      msg.style.display = "block";
+    const msg = document.getElementById("sendMsg");
+    msg.style.display = "block";
 
-      if (!/^\d{8}$/.test(toAddr)) {
-        msg.textContent = "Alıcının ünvanı 8 rəqəm olmalıdır.";
-        msg.className = "note note--bad";
-        return;
-      }
-      if (!(amount > 0)) {
-        msg.textContent = "Məbləğ düzgün deyil.";
-        msg.className = "note note--bad";
-        return;
-      }
-      if (current.balance < amount) {
-        msg.textContent = "Balans kifayət etmir.";
-        msg.className = "note note--bad";
-        return;
-      }
+    if (!/^\d{8}$/.test(toAddr)) {
+      msg.textContent = "Alıcının ünvanı 8 rəqəm olmalıdır.";
+      msg.className = "note note--bad";
+      return;
+    }
+    if (!(amount > 0)) {
+      msg.textContent = "Məbləğ düzgün deyil.";
+      msg.className = "note note--bad";
+      return;
+    }
 
-      const recipient = findByAddress(toAddr);
-      if (!recipient) {
-        msg.textContent = "Bu ünvana uyğun hesab tapılmadı.";
-        msg.className = "note note--bad";
-        return;
-      }
+    // ✅ YENİ: özünə köçürməni qadağan et (self-transfer)
+    if (toAddr === current.address) {
+      msg.textContent = "Öz ünvanınıza köçürmə mümkün deyil.";
+      msg.className = "note note--bad";
+      return;
+    }
 
-      // Köçürməni et: göndərən = URL-dəki uid, alıcı = ünvan
-      current.balance = Math.round((current.balance - amount) * 100) / 100;
-      recipient.balance = Math.round((recipient.balance + amount) * 100) / 100;
+    const recipient = findByAddress(toAddr);
+    if (!recipient) {
+      msg.textContent = "Bu ünvana uyğun hesab tapılmadı.";
+      msg.className = "note note--bad";
+      return;
+    }
+    if (current.balance < amount) {
+      msg.textContent = "Balans kifayət etmir.";
+      msg.className = "note note--bad";
+      return;
+    }
 
-      // Yadda saxla
-      accs[current.id] = current;
-      accs[recipient.id] = recipient;
-      setAccounts(accs);
+    // Köçürməni et: göndərən = URL-dəki uid, alıcı = ünvan
+    current.balance = Math.round((current.balance - amount) * 100) / 100;
+    recipient.balance = Math.round((recipient.balance + amount) * 100) / 100;
 
-      // UI-ni yenilə
-      document.getElementById("accBalance").textContent = fmtMoney(current.balance);
-      msg.textContent = `Uğurlu köçürmə! ${recipient.ad} hesabına ${fmtMoney(amount)} göndərildi.`;
-      msg.className = "note note--good";
-      (e.target.querySelector('input[name="amount"]')).value = "";
-    });
+    accs[current.id] = current;
+    accs[recipient.id] = recipient;
+    setAccounts(accs);
+
+    document.getElementById("accBalance").textContent = fmtMoney(current.balance);
+    msg.textContent = `Uğurlu köçürmə! ${recipient.ad} hesabına ${fmtMoney(amount)} göndərildi.`;
+    msg.className = "note note--good";
+    (e.target.querySelector('input[name="amount"]')).value = "";
+  });
 
     // Çıxış
     document.getElementById("logoutBtn").addEventListener("click", () => {
